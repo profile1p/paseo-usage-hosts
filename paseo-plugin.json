@@ -2,6 +2,10 @@
   "id": "paseo-usage-hosts",
   "name": "All Hosts Usage",
   "description": "Aggregates usage from connected Paseo hosts in one dialog, with a pinnable sidebar summary and per-host quota windows, balances, and rates.",
+  "icon": "assets/icon.png",
+  "media": [
+    "assets/screenshots/all-hosts-usage-en.png"
+  ],
   "requirements": {
     "paseo": ">=0.21.3"
   },
@@ -13,8 +17,5 @@
         "assets/screenshots/all-hosts-usage-zh-CN.png"
       ]
     }
-  },
-  "media": [
-    "assets/screenshots/all-hosts-usage-en.png"
-  ]
+  }
 }

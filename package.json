@@ -1,8 +1,7 @@
 {
   "name": "paseo-usage-hosts",
-  "private": true,
   "version": "0.1.0",
-  "description": "Aggregate Paseo usage across connected hosts on one page.",
+  "description": "Aggregates usage from connected Paseo hosts in one dialog, with a pinnable sidebar summary and per-host quota windows, balances, and rates.",
   "files": [
     "paseo-plugin.json",
     "README.md",
@@ -24,5 +23,10 @@
     "react-native": "0.81.5",
     "typescript": "^5.9.3",
     "zod": "^4.4.3"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/profile1p/paseo-usage-hosts.git"
   }
 }
