@@ -2,12 +2,27 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-All Hosts Usage puts the usage of every host currently connected to Paseo in one dialog, grouped by host, and shows each model account's quota windows, balances, and rate readings.
+![All Hosts Usage dialog with sample data](assets/screenshots/all-hosts-usage-en.png)
 
-The bottom-left sidebar shows a compact limits summary styled after Paseo's own usage item. By default it shows each host and provider's summary window, with progress bars that stretch to the sidebar width, percentages, and short labels such as `5h` or `wk`. In the dialog, click a host header to collapse or expand its details. Every quota window and balance row has a pushpin icon at the end; click it to pin or unpin that reading. The first toggle saves a custom list based on the current default summary, and multiple readings from the same host and provider share one row. The sidebar order always matches the dialog order (host → provider → windows/balances), regardless of when readings were pinned. The host-name column automatically takes the width of its widest cell so provider icons and bars line up across rows. Pin choices only affect this device's sidebar layout and never store email addresses, account names, or credentials.
+A Paseo plugin that puts the usage of every connected host in one dialog, so you can see how much of each model account's limit has been used, what balance is left, and any additional readings in one place.
 
-Each host header and model module in the dialog has a drag handle on its left. Drag hosts to reorder hosts, or drag model modules to reorder them within a host. The order is saved per device; new hosts or modules appear after existing ones. While dragging, the card follows the pointer, neighboring cards animate out of the way, and everything settles smoothly on release.
+## What it does
 
-While the app is visible in the foreground, the plugin refreshes on Paseo's native usage-summary cadence: every 5 minutes normally, and every 1 minute when a source reports an error. Polling stops when the app goes to the background and resumes from the last read time when it returns. It reads usage through Paseo's usage aggregation API, stores no credentials, and never sends one host's data to another host. When a host is offline, its last reading stays visible and is marked offline; it reloads after reconnecting.
+- **See all hosts together.** Usage is grouped by host, with each host's model accounts and readings listed underneath. Click the summary in the bottom-left corner to open the dialog. Click the backdrop, press `Esc`, or click the close button to dismiss it.
+- **Check a quick summary in the sidebar.** The bottom-left summary shows the main limit for each host and model account by default. Progress bars grow and shrink with the sidebar width, followed by a percentage and a short period label such as `5h` or `wk`. The host-name column takes the width of the longest name, so icons and bars line up from row to row.
+- **Pin the readings you care about.** Every limit or balance row has a pin icon on the right. Click it to pin or unpin that reading in the sidebar. The first click saves a custom list based on the current default summary. Readings from the same host and model account share one row. The sidebar always follows the dialog order (host → model account → readings), regardless of when you pinned them.
+- **Collapse and reorder.** Click a host header to collapse or expand its details. Use the handle on the left of a host to move it up or down, and the handle on a model account to reorder accounts within a host. The order is saved per device, and new hosts or accounts appear after the existing ones. While dragging, the card follows the pointer and neighboring cards move out of the way smoothly.
 
-User-facing text follows Paseo's app language. English is the source locale, Simplified Chinese (`zh-CN`) is included, and other languages fall back to English.
+## Refresh behavior
+
+When Paseo is visible in the foreground, the plugin refreshes every 5 minutes, or every 1 minute when a source reports an error. It stops polling in the background and resumes from the last read time when you return.
+
+An offline host keeps showing its last readings and is marked offline. It refreshes again after reconnecting.
+
+## Data and privacy
+
+Usage is read through Paseo's usage aggregation API. The plugin stores no email addresses, account names, or credentials, and never sends one host's data to another. Pin choices and ordering are saved only on the current device.
+
+## Language and requirements
+
+The interface follows Paseo's app language. English and Simplified Chinese are included; other languages fall back to English. Requires Paseo 0.21.3 or later.
