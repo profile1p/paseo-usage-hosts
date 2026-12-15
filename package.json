@@ -9,7 +9,8 @@
     "index.client.tsx",
     "client/",
     "shared/",
-    "README.zh-CN.md"
+    "README.zh-CN.md",
+    "assets/"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit"
