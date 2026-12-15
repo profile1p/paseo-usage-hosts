@@ -1,0 +1,63 @@
+{
+  "app": {
+    "title": "All Hosts Usage"
+  },
+  "summary": {
+    "a11y": "All hosts usage: {{summary}}",
+    "group": "{{host}} {{provider}}: {{values}}",
+    "value": "{{value}} {{label}}",
+    "valueSeparator": ", ",
+    "groupSeparator": "; "
+  },
+  "toolbar": {
+    "hosts_one": "{{count}} host, {{online}} online",
+    "hosts_other": "{{count}} hosts, {{online}} online",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "refreshA11y": "Refresh usage for all hosts"
+  },
+  "errors": {
+    "readUsage": "Couldn't read usage",
+    "savePreferences": "Couldn't save pins or order: {{error}}",
+    "settingsUnreadable": "Sidebar pin settings can't be read right now; showing the default summary."
+  },
+  "empty": {
+    "noHosts": "No Paseo hosts are connected yet."
+  },
+  "host": {
+    "current": "Current host",
+    "status": {
+      "online": "Online",
+      "connecting": "Connecting",
+      "offline": "Offline",
+      "error": "Connection error",
+      "idle": "Not connected"
+    },
+    "collapseA11y": "Collapse usage for {{host}}",
+    "expandA11y": "Expand usage for {{host}}",
+    "loading": "Loading usage…",
+    "offlineUnavailable": "Host is {{status}}; usage is unavailable right now.",
+    "offlineNotice": "Host is offline; showing the last reading.",
+    "noSources": "No usage sources to show. Sign in to a model account on this host or install a usage source plugin."
+  },
+  "provider": {
+    "unavailable": "Usage is currently unavailable",
+    "noReadings": "This source has no quota or balance readings right now."
+  },
+  "pin": {
+    "pin": "Pin {{name}}",
+    "unpin": "Unpin {{name}}"
+  },
+  "drag": {
+    "handle": "Reorder {{name}}"
+  },
+  "reading": {
+    "resetsAt": "Resets at {{time}}",
+    "usedPercent": "Used {{percent}}",
+    "remainingPercent": "Remaining {{percent}}",
+    "remainingAmount": "Remaining {{amount}}",
+    "usedOfLimit": "Used {{used}} / {{limit}}",
+    "usedAmount": "Used {{amount}}",
+    "limitAmount": "Limit {{amount}}"
+  }
+}

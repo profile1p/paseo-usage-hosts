@@ -1,0 +1,62 @@
+{
+  "app": {
+    "title": "全部主机用量"
+  },
+  "summary": {
+    "a11y": "全部主机用量：{{summary}}",
+    "group": "{{host}} {{provider}}：{{values}}",
+    "value": "{{value}} {{label}}",
+    "valueSeparator": "，",
+    "groupSeparator": "；"
+  },
+  "toolbar": {
+    "hosts_other": "共 {{count}} 台主机，{{online}} 台在线",
+    "refresh": "刷新",
+    "refreshing": "刷新中…",
+    "refreshA11y": "刷新全部主机用量"
+  },
+  "errors": {
+    "readUsage": "读取用量失败",
+    "savePreferences": "固定项或排序保存失败：{{error}}",
+    "settingsUnreadable": "侧边栏固定设置暂时不可读，下面按默认摘要显示。"
+  },
+  "empty": {
+    "noHosts": "还没有连接任何 Paseo 主机。"
+  },
+  "host": {
+    "current": "当前主机",
+    "status": {
+      "online": "在线",
+      "connecting": "连接中",
+      "offline": "离线",
+      "error": "连接异常",
+      "idle": "未连接"
+    },
+    "collapseA11y": "收起 {{host}} 的用量",
+    "expandA11y": "展开 {{host}} 的用量",
+    "loading": "正在读取用量…",
+    "offlineUnavailable": "主机{{status}}，暂时无法读取用量。",
+    "offlineNotice": "主机当前离线，以下为上次读取的数据。",
+    "noSources": "没有可显示的用量来源。请在主机上登录模型账号，或安装对应的用量来源插件。"
+  },
+  "provider": {
+    "unavailable": "当前用量不可用",
+    "noReadings": "这个来源当前没有返回配额或余额读数。"
+  },
+  "pin": {
+    "pin": "固定 {{name}}",
+    "unpin": "取消固定 {{name}}"
+  },
+  "drag": {
+    "handle": "拖动排序 {{name}}"
+  },
+  "reading": {
+    "resetsAt": "重置于 {{time}}",
+    "usedPercent": "已用 {{percent}}",
+    "remainingPercent": "剩 {{percent}}",
+    "remainingAmount": "剩余 {{amount}}",
+    "usedOfLimit": "已用 {{used}} / {{limit}}",
+    "usedAmount": "已用 {{amount}}",
+    "limitAmount": "上限 {{amount}}"
+  }
+}

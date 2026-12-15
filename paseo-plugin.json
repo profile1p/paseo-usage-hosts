@@ -1,0 +1,14 @@
+{
+  "id": "paseo-usage-hosts",
+  "name": "All Hosts Usage",
+  "description": "Aggregates usage from connected Paseo hosts in one dialog, with a pinnable sidebar summary and per-host quota windows, balances, and rates.",
+  "requirements": {
+    "paseo": ">=0.21.3"
+  },
+  "translations": {
+    "zh-CN": {
+      "name": "全部主机用量",
+      "description": "把已连接的 Paseo 主机用量汇总到同一个弹窗，并可在左下角固定摘要；按主机展示配额窗口、余额和费率。"
+    }
+  }
+}
