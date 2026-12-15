@@ -5,11 +5,11 @@
   "description": "Aggregate Paseo usage across connected hosts on one page.",
   "files": [
     "paseo-plugin.json",
-    "OVERVIEW.md",
+    "README.md",
     "index.client.tsx",
     "client/",
     "shared/",
-    "OVERVIEW.zh-CN.md"
+    "README.zh-CN.md"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit"

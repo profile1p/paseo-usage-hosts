@@ -1,5 +1,7 @@
 # All Hosts Usage
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 All Hosts Usage puts the usage of every host currently connected to Paseo in one dialog, grouped by host, and shows each model account's quota windows, balances, and rate readings.
 
 The bottom-left sidebar shows a compact limits summary styled after Paseo's own usage item. By default it shows each host and provider's summary window, with progress bars that stretch to the sidebar width, percentages, and short labels such as `5h` or `wk`. In the dialog, click a host header to collapse or expand its details. Every quota window and balance row has a pushpin icon at the end; click it to pin or unpin that reading. The first toggle saves a custom list based on the current default summary, and multiple readings from the same host and provider share one row. The sidebar order always matches the dialog order (host → provider → windows/balances), regardless of when readings were pinned. The host-name column automatically takes the width of its widest cell so provider icons and bars line up across rows. Pin choices only affect this device's sidebar layout and never store email addresses, account names, or credentials.
