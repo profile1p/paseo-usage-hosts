@@ -1,6 +1,6 @@
 {
   "name": "paseo-usage-hosts",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Aggregates usage from connected Paseo hosts in one dialog, with a pinnable sidebar summary and per-host quota windows, balances, and rates.",
   "files": [
     "paseo-plugin.json",
