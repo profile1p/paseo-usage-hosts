@@ -4,11 +4,13 @@
   "description": "Aggregates usage from connected Paseo hosts in one dialog, with a pinnable sidebar summary and per-host quota windows, balances, and rates.",
   "files": [
     "paseo-plugin.json",
+    "OVERVIEW.md",
+    "OVERVIEW.zh-CN.md",
     "README.md",
+    "README.zh-CN.md",
     "index.client.tsx",
     "client/",
     "shared/",
-    "README.zh-CN.md",
     "assets/"
   ],
   "scripts": {
