@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "All Hosts Usage"
+    "title": "All Usage"
   },
   "summary": {
     "a11y": "All hosts usage: {{summary}}",
@@ -12,8 +12,6 @@
   "toolbar": {
     "hosts_one": "{{count}} host, {{online}} online",
     "hosts_other": "{{count}} hosts, {{online}} online",
-    "refresh": "Refresh",
-    "refreshing": "Refreshing…",
     "refreshA11y": "Refresh usage for all hosts"
   },
   "errors": {
@@ -52,7 +50,22 @@
     "handle": "Reorder {{name}}"
   },
   "reading": {
-    "resetsAt": "Resets at {{time}}",
+    "duration": {
+      "days": "{{value}}d",
+      "hours": "{{value}}h",
+      "minutes": "{{value}}m",
+      "pair": "{{first}} {{second}}"
+    },
+    "timing": {
+      "resettingNow": "resetting now",
+      "resetTimePassed": "Reset time passed",
+      "resetsIn": "resets in {{duration}}",
+      "resetsAtWeekday": "{{weekday}} {{time}}",
+      "resetsAtDate": "{{date}}, {{time}}",
+      "limitReached": "Limit reached",
+      "mayHaveRunOut": "May have run out",
+      "runsOutAt": "runs out {{time}}"
+    },
     "usedPercent": "Used {{percent}}",
     "remainingPercent": "Remaining {{percent}}",
     "remainingAmount": "Remaining {{amount}}",

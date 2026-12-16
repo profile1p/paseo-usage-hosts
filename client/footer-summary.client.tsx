@@ -154,7 +154,7 @@ function PinnedGroupRow({
   );
 }
 
-/** 左下角的紧凑摘要。没有已固定的可读项时退回普通入口；按下打开全部主机用量弹窗。 */
+/** 左下角的紧凑摘要。没有已固定的可读项时退回普通入口；按下打开全部用量弹窗。 */
 export function AllHostsUsageFooterItem({
   theme,
   layout,

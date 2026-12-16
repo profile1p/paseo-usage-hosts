@@ -123,7 +123,7 @@ function pinnedBalanceValue(pin: UsagePin, balance: UsageBalance): PinnedValueVi
 }
 
 /**
- * 组装侧边栏摘要里的固定读数，顺序始终跟「全部主机用量」弹窗一致：
+ * 组装侧边栏摘要里的固定读数，顺序始终跟「全部用量」弹窗一致：
  * 主机按列表顺序 → 每台主机内 provider 按接口返回顺序 → 每个 provider 内先配额窗口
  * （按 windows 顺序）后余额（按 balances 顺序）。pins 只决定选哪些读数，
  * 不决定先后，所以后来 pin 的项也会落在弹窗里应在的位置。

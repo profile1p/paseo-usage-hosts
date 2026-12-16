@@ -5,9 +5,10 @@ import {
 } from "@getpaseo/plugin/client";
 import { Icon, Modal } from "@getpaseo/plugin/client/ui";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
+  Easing,
   Pressable,
   Text,
   View,
@@ -28,11 +29,17 @@ import {
 import {
   balanceUnitLabel,
   balanceUsedPercent,
+  describeResetClock,
+  describeResetCountdown,
   errorMessage,
   formatBalanceAmount,
   formatPercent,
-  formatResetTime,
+  joinDatapoints,
+  usagePace,
   windowUsedPercent,
+  type DurationPart,
+  type ResetClock,
+  type UsagePace,
 } from "./model";
 import { messages } from "./messages";
 import {
@@ -51,12 +58,16 @@ import {
   sortByPreferredOrder,
 } from "./order";
 import { useAppActive } from "./use-app-active";
+import { useMinuteTick } from "./use-minute-tick";
 import {
   useVerticalDragReorder,
   type VerticalDragItemStyle,
 } from "./use-vertical-drag";
 const REFRESH_STATE_IDLE = { disabled: false };
 const REFRESH_STATE_BUSY = { disabled: true };
+/** 刷新图标转一圈的时长；点击后的最短反馈时长也取这个值，正好转满一圈。 */
+const REFRESH_SPIN_DURATION_MS = 800;
+const REFRESH_MIN_FEEDBACK_MS = REFRESH_SPIN_DURATION_MS;
 
 /** 主机连接状态到翻译键的映射；未知状态原样显示。 */
 const HOST_STATUS_KEYS = {
@@ -66,6 +77,60 @@ const HOST_STATUS_KEYS = {
   error: "host.status.error",
   idle: "host.status.idle",
 } as const;
+
+/**
+ * 刷新中的图标会匀速旋转，提示请求还在进行。停下时如果正好在半圈，会继续把这
+ * 一圈转完再归零，避免图标突然跳回起始角度。使用 JS 驱动而不是原生驱动，和本文件
+ * 里的拖动动画保持一致，在桌面端与 Web 端都能工作。
+ */
+function RefreshIcon({
+  refreshing,
+  size,
+  color,
+}: {
+  refreshing: boolean;
+  size: number;
+  color: string;
+}) {
+  const spin = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (refreshing) {
+      spin.stopAnimation();
+      spin.setValue(0);
+      const loop = Animated.loop(
+        Animated.timing(spin, {
+          toValue: 1,
+          duration: REFRESH_SPIN_DURATION_MS,
+          easing: Easing.linear,
+          useNativeDriver: false,
+        }),
+      );
+      loop.start();
+      return () => {
+        loop.stop();
+      };
+    }
+    // 不在刷新中：把上一圈剩下的角度补完再归零；没有剩余角度时直接停在原位。
+    spin.stopAnimation((value) => {
+      if (value <= 0.001 || value >= 0.999) {
+        spin.setValue(0);
+        return;
+      }
+      Animated.timing(spin, {
+        toValue: 1,
+        duration: Math.max(1, Math.round(REFRESH_SPIN_DURATION_MS * (1 - value))),
+        easing: Easing.linear,
+        useNativeDriver: false,
+      }).start(() => spin.setValue(0));
+    });
+  }, [refreshing, spin]);
+  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
+  return (
+    <Animated.View style={{ transform: [{ rotate }] }}>
+      <Icon name="RefreshCw" size={size} color={color} />
+    </Animated.View>
+  );
+}
 
 function providerToneColor(theme: PluginSurfaceProps["theme"], tone: string | undefined): string {
   switch (tone) {
@@ -203,19 +268,125 @@ function DragHandle({
   );
 }
 
-/** 单条窗口配额：已用/剩余百分比、进度条和重置时间。 */
+type AppTranslation = ReturnType<typeof useTranslation<typeof messages.resources.en>>;
+type TranslateFn = AppTranslation["t"];
+
+/** 把倒计时的片段按当前语言拼成“4小时6分钟”或“4h 6m”，最多两级。 */
+function formatCountdownDuration(parts: readonly DurationPart[], t: TranslateFn): string {
+  const labels = parts.map((part) => t(`reading.duration.${part.unit}`, { value: part.value }));
+  if (labels.length === 1) return labels[0]!;
+  return t("reading.duration.pair", { first: labels[0]!, second: labels[1]! });
+}
+
+/**
+ * 重置倒计时文案，口径对齐原生 formatResetLabel：
+ * 数据是离线或失败后保留的旧读数时，到点写“重置时间已过”；
+ * 在线数据到点写“正在重置”；否则写“将在 X后重置”。
+ */
+function formatResetCountdownLabel(
+  resetsAt: string | null | undefined,
+  nowMs: number,
+  retained: boolean,
+  t: TranslateFn,
+): string | null {
+  const countdown = describeResetCountdown(resetsAt, nowMs);
+  if (!countdown) return null;
+  if (countdown.kind === "now") {
+    return retained ? t("reading.timing.resetTimePassed") : t("reading.timing.resettingNow");
+  }
+  return t("reading.timing.resetsIn", { duration: formatCountdownDuration(countdown.parts, t) });
+}
+
+/** 把结构化重置时刻翻成“13:40”“周四 02:00”或“12月17日周四 02:00”。 */
+function formatResetClockLabel(clock: ResetClock, t: TranslateFn): string {
+  switch (clock.kind) {
+    case "time":
+      return clock.time;
+    case "weekday":
+      return t("reading.timing.resetsAtWeekday", { weekday: clock.weekday, time: clock.time });
+    case "date":
+      return t("reading.timing.resetsAtDate", { date: clock.date, time: clock.time });
+  }
+}
+
+/** 预测结论对应的提示文案和进度条色调；label 可以为空（偏紧时只换颜色）。 */
+type PaceDisplay = {
+  readonly label: string | null;
+  readonly tone: "danger" | "warning" | "default";
+};
+
+/**
+ * 把 usagePace 的结果翻成界面文案，判断顺序与 Paseo 原生一致：
+ * - 已到上限 → “已达到上限”；
+ * - 预测会提前用尽：预测时间已过显示“额度可能已用完”，否则显示“将在 <时间> 用尽”；
+ * - 预计偏紧只把进度条调成 warning，正常和无法预测时不加文字。
+ */
+function describePaceDisplay(
+  pace: UsagePace,
+  nowMs: number,
+  locale: string,
+  t: TranslateFn,
+): PaceDisplay | null {
+  switch (pace.kind) {
+    case "reached":
+      return { label: t("reading.timing.limitReached"), tone: "danger" };
+    case "runsOut": {
+      const atMs = Date.parse(pace.at);
+      if (!Number.isFinite(atMs)) return null;
+      if (atMs <= nowMs) {
+        return { label: t("reading.timing.mayHaveRunOut"), tone: "danger" };
+      }
+      const clock = describeResetClock(pace.at, nowMs, locale);
+      if (!clock) return null;
+      return {
+        label: t("reading.timing.runsOutAt", { time: formatResetClockLabel(clock, t) }),
+        tone: "danger",
+      };
+    }
+    case "tight":
+      return { label: null, tone: "warning" };
+    case "onTrack":
+      return { label: null, tone: "default" };
+    case "unknown":
+      return null;
+  }
+}
+
+/**
+ * 预测结果比数据源自带的色调更紧急时才覆盖（用尽/到上限 → danger，偏紧 → warning），
+ * 这样正常的绿色额度条不会因为“预测正常”被改掉颜色。
+ */
+function windowToneWithPace(
+  windowTone: UsageWindow["tone"],
+  paceDisplay: PaceDisplay | null,
+): UsageWindow["tone"] {
+  if (paceDisplay?.tone === "danger") return "danger";
+  if (paceDisplay?.tone === "warning") return "warning";
+  return windowTone;
+}
+
+/** 单条窗口配额：已用/剩余百分比、进度条，以及倒计时、重置时刻和预测用尽时间。 */
 function WindowRow({
   quotaWindow,
   pin,
+  nowMs,
+  forecastAt,
+  retained,
   theme,
   styles,
 }: {
   quotaWindow: UsageWindow;
   pin: RowPin | null;
+  /** 当前分钟时间戳，用来让倒计时和“预测时间是否已过”按分钟更新。 */
+  nowMs: number;
+  /** 这份读数生成的时间；离线、刷新失败或没有数据时为 null，不显示预测。 */
+  forecastAt: string | null;
+  /** 是否属于离线或失败后保留的旧读数，决定到点文案写“正在重置”还是“重置时间已过”。 */
+  retained: boolean;
   theme: PluginSurfaceProps["theme"];
   styles: ReturnType<typeof createStyles>;
 }) {
-  const { t } = useTranslation(messages);
+  const { t, locale } = useTranslation(messages);
   const used =
     typeof quotaWindow.usedPct === "number"
       ? quotaWindow.usedPct
@@ -229,8 +400,14 @@ function WindowRow({
         ? 100 - quotaWindow.usedPct
         : null;
   const barPercent = windowUsedPercent(quotaWindow.usedPct, quotaWindow.remainingPct);
-  const reset = formatResetTime(quotaWindow.resetsAt);
-  const toneColor = providerToneColor(theme, quotaWindow.tone);
+  const pace = usagePace(quotaWindow, forecastAt, nowMs);
+  const paceDisplay = describePaceDisplay(pace, nowMs, locale, t);
+  const toneColor = providerToneColor(theme, windowToneWithPace(quotaWindow.tone, paceDisplay));
+  const countdownLabel = formatResetCountdownLabel(quotaWindow.resetsAt, nowMs, retained, t);
+  const resetClock = describeResetClock(quotaWindow.resetsAt, nowMs, locale);
+  const resetClockLabel = resetClock ? formatResetClockLabel(resetClock, t) : null;
+  // 和原生一样把“还有多久重置 · 具体重置时刻 · 预计用尽时间”拼成一行，没有的片段自动略过。
+  const datapoints = joinDatapoints([countdownLabel, resetClockLabel, paceDisplay?.label]);
   const readingText = [
     used === null ? "" : t("reading.usedPercent", { percent: formatPercent(used) }),
     remaining === null
@@ -263,7 +440,7 @@ function WindowRow({
           <View style={{ flex: 100 - barPercent }} />
         </View>
       )}
-      {reset === null ? null : <Text style={styles.hint}>{t("reading.resetsAt", { time: reset })}</Text>}
+      {datapoints === null ? null : <Text style={styles.hint}>{datapoints}</Text>}
     </View>
   );
 }
@@ -272,15 +449,21 @@ function WindowRow({
 function BalanceRow({
   balance,
   pin,
+  nowMs,
+  retained,
   theme,
   styles,
 }: {
   balance: UsageBalance;
   pin: RowPin | null;
+  /** 当前分钟时间戳，用来让倒计时按分钟更新。 */
+  nowMs: number;
+  /** 离线或刷新失败保留的旧读数到点后显示“重置时间已过”。 */
+  retained: boolean;
   theme: PluginSurfaceProps["theme"];
   styles: ReturnType<typeof createStyles>;
 }) {
-  const { t } = useTranslation(messages);
+  const { t, locale } = useTranslation(messages);
   const usedPercent = balanceUsedPercent(balance);
   const parts: string[] = [];
   if (typeof balance.remaining === "number") {
@@ -301,7 +484,11 @@ function BalanceRow({
   } else if (typeof balance.limit === "number") {
     parts.push(t("reading.limitAmount", { amount: amountWithUnit(balance.limit, balance.unit) }));
   }
-  const reset = formatResetTime(balance.resetsAt);
+  // 余额没有消耗速度，原生也只显示倒计时和重置时刻，不做用尽预测。
+  const countdownLabel = formatResetCountdownLabel(balance.resetsAt, nowMs, retained, t);
+  const resetClock = describeResetClock(balance.resetsAt, nowMs, locale);
+  const resetClockLabel = resetClock ? formatResetClockLabel(resetClock, t) : null;
+  const datapoints = joinDatapoints([countdownLabel, resetClockLabel]);
   const toneColor = providerToneColor(theme, balance.tone);
 
   return (
@@ -327,7 +514,7 @@ function BalanceRow({
           <View style={{ flex: 100 - usedPercent }} />
         </View>
       )}
-      {reset === null ? null : <Text style={styles.hint}>{t("reading.resetsAt", { time: reset })}</Text>}
+      {datapoints === null ? null : <Text style={styles.hint}>{datapoints}</Text>}
     </View>
   );
 }
@@ -363,6 +550,9 @@ function ProviderCard({
   dragging,
   dragStyle,
   onLayout,
+  nowMs,
+  forecastAt,
+  retained,
   theme,
   styles,
 }: {
@@ -376,6 +566,12 @@ function ProviderCard({
   dragging: boolean;
   dragStyle: VerticalDragItemStyle;
   onLayout: (event: LayoutChangeEvent) => void;
+  /** 当前分钟时间戳，所有读数行共用同一个时钟。 */
+  nowMs: number;
+  /** 这个来源这份读数的时间；不能预测时为 null。 */
+  forecastAt: string | null;
+  /** 是否为离线或刷新失败后保留的旧读数。 */
+  retained: boolean;
   theme: PluginSurfaceProps["theme"];
   styles: ReturnType<typeof createStyles>;
 }) {
@@ -419,6 +615,9 @@ function ProviderCard({
                       }
                     : null
                 }
+                nowMs={nowMs}
+                forecastAt={forecastAt}
+                retained={retained}
                 theme={theme}
                 styles={styles}
               />
@@ -445,6 +644,8 @@ function ProviderCard({
                       }
                     : null
                 }
+                nowMs={nowMs}
+                retained={retained}
                 theme={theme}
                 styles={styles}
               />
@@ -483,6 +684,7 @@ function HostUsageSection({
   providerOrder,
   providersCanDrag,
   onCommitProviderOrder,
+  nowMs,
   theme,
   layout,
   styles,
@@ -502,6 +704,8 @@ function HostUsageSection({
   providerOrder: readonly string[] | undefined;
   providersCanDrag: boolean;
   onCommitProviderOrder: (serverId: string, nextIds: string[]) => void;
+  /** 弹窗共用的当前分钟时间戳。 */
+  nowMs: number;
   theme: PluginSurfaceProps["theme"];
   layout: PluginSurfaceProps["layout"];
   styles: ReturnType<typeof createStyles>;
@@ -512,6 +716,14 @@ function HostUsageSection({
     (provider) => provider.providerId,
     providerOrder,
   );
+  // 只有在线且查询没有报错时 data 才是刚读到的新数据；离线或刷新失败后缓存里的
+  // 旧读数不参与消耗速度预测，到点文案也按“保留的旧读数”处理。
+  const freshPayload = online && !query.error ? query.data : undefined;
+  const retained = !online || Boolean(query.error);
+  const fallbackFetchedAt =
+    freshPayload && typeof freshPayload.fetchedAt === "string" && freshPayload.fetchedAt.length > 0
+      ? freshPayload.fetchedAt
+      : null;
   const providerDrag = useVerticalDragReorder({
     ids: providers.map((provider) => provider.providerId),
     gap: styles.providers.gap,
@@ -596,6 +808,14 @@ function HostUsageSection({
             <View style={styles.providers}>
               {providers.map((provider) => {
                 const dragging = providerDrag.draggingId === provider.providerId;
+                // 优先用来源自己记录的读取时间，缺失时退回整份列表的读取时间；
+                // 状态不是 available 时读数来自报错或旧结果，不做预测。
+                const providerFetchedAt =
+                  typeof provider.fetchedAt === "string" && provider.fetchedAt.length > 0
+                    ? provider.fetchedAt
+                    : fallbackFetchedAt;
+                const forecastAt =
+                  freshPayload && provider.status === "available" ? providerFetchedAt : null;
                 return (
                   <ProviderCard
                     key={provider.providerId}
@@ -623,6 +843,9 @@ function HostUsageSection({
                         event.nativeEvent.layout.height,
                       )
                     }
+                    nowMs={nowMs}
+                    forecastAt={forecastAt}
+                    retained={retained || provider.status !== "available"}
                     theme={theme}
                     styles={styles}
                   />
@@ -654,18 +877,16 @@ function createStyles(theme: PluginSurfaceProps["theme"], compact: boolean) {
     toolbarText: { flexGrow: 1, flexShrink: 1, gap: 2 },
     subtitle: { color: theme.colors.foregroundMuted, fontSize: smallFontSize },
     refreshButton: {
-      flexDirection: "row" as const,
       alignItems: "center" as const,
-      gap: 6,
-      paddingHorizontal: 10,
-      paddingVertical: compact ? 6 : 8,
+      justifyContent: "center" as const,
+      // 只放图标，所以横竖内边距一致，做成一个接近正方形的小按钮。
+      padding: compact ? 6 : 8,
       borderRadius: 8,
       borderWidth: 1,
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.surface1,
     },
     refreshButtonBusy: { opacity: 0.55 },
-    refreshLabel: { color: theme.colors.foreground, fontSize: smallFontSize, fontWeight: "500" as const },
     hostCard: {
       backgroundColor: theme.colors.surface1,
       borderRadius: 12,
@@ -851,6 +1072,8 @@ function AllHostsUsageBody({
   const visibleHosts = useHostViews(selectedHost);
   // 弹窗打开时才挂载这里；再叠加应用是否在前台，后台时同样停止定时轮询。
   const appActive = useAppActive();
+  // 倒计时和预测时间按整分钟走，和 Paseo 原生用量卡片一样；后台时不挂定时器。
+  const nowMs = useMinuteTick(appActive);
   const settings = useSettings(usagePinsSettings);
   // 拖动时先在本地更新顺序做实时预览；松手后再写回设备设置，失败时回到已保存顺序。
   const [draftHostOrder, setDraftHostOrder] = useState<string[] | null>(null);
@@ -861,6 +1084,17 @@ function AllHostsUsageBody({
   const [collapsedHosts, setCollapsedHosts] = useState<ReadonlySet<string>>(() => new Set());
   const queryClient = useQueryClient();
   const fetchingCount = useIsFetching({ queryKey: ALL_HOSTS_USAGE_QUERY_KEY });
+  // 主机缓存命中时，invalidateQueries 可能在几十毫秒内就结束，单靠 fetchingCount
+  // 来不及让动画真正画出来。这里从点击那一刻起至少保持一轮旋转，保证点了有反馈。
+  const [refreshFeedback, setRefreshFeedback] = useState(false);
+  const refreshInFlightRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const styles = useMemo(() => createStyles(theme, layout.compact), [theme, layout.compact]);
 
   const savedHostOrder = settings.status === "ready" ? settings.values.hostOrder : EMPTY_HOST_ORDER;
@@ -967,10 +1201,30 @@ function AllHostsUsageBody({
   };
 
   const onlineCount = orderedHosts.filter((host) => host.status === "online").length;
-  const isRefreshing = fetchingCount > 0;
+  const isRefreshing = fetchingCount > 0 || refreshFeedback;
 
   const refresh = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: ALL_HOSTS_USAGE_QUERY_KEY });
+    if (refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
+    setRefreshFeedback(true);
+    const startedAt = Date.now();
+    void (async () => {
+      try {
+        await queryClient.invalidateQueries({ queryKey: ALL_HOSTS_USAGE_QUERY_KEY });
+      } catch {
+        // 单个主机的读取失败已经由对应卡片展示，这里只负责把动画反馈收尾。
+      } finally {
+        // 请求即使瞬间完成，也让图标至少转满一圈再停，否则用户看不出按钮被点过。
+        const remaining = REFRESH_MIN_FEEDBACK_MS - (Date.now() - startedAt);
+        if (remaining > 0) {
+          await new Promise<void>((resolve) => {
+            setTimeout(resolve, remaining);
+          });
+        }
+        refreshInFlightRef.current = false;
+        if (mountedRef.current) setRefreshFeedback(false);
+      }
+    })();
   }, [queryClient]);
 
   return (
@@ -989,14 +1243,11 @@ function AllHostsUsageBody({
           onPress={refresh}
           style={[styles.refreshButton, isRefreshing ? styles.refreshButtonBusy : null]}
         >
-          <Icon
-            name="RefreshCw"
+          <RefreshIcon
+            refreshing={isRefreshing}
             size={layout.compact ? 14 : 16}
             color={theme.colors.foregroundMuted}
           />
-          <Text style={styles.refreshLabel}>
-            {isRefreshing ? t("toolbar.refreshing") : t("toolbar.refresh")}
-          </Text>
         </Pressable>
       </View>
       {settings.status === "ready" && settings.saveError ? (
@@ -1039,6 +1290,7 @@ function AllHostsUsageBody({
             providerOrder={providerOrders[host.serverId]}
             providersCanDrag={canEditSettings}
             onCommitProviderOrder={commitProviderOrder}
+            nowMs={nowMs}
             theme={theme}
             layout={layout}
             styles={styles}

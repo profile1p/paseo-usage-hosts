@@ -1,9 +1,9 @@
 {
   "app": {
-    "title": "全部主机用量"
+    "title": "全部用量"
   },
   "summary": {
-    "a11y": "全部主机用量：{{summary}}",
+    "a11y": "全部用量：{{summary}}",
     "group": "{{host}} {{provider}}：{{values}}",
     "value": "{{value}} {{label}}",
     "valueSeparator": "，",
@@ -11,9 +11,7 @@
   },
   "toolbar": {
     "hosts_other": "共 {{count}} 台主机，{{online}} 台在线",
-    "refresh": "刷新",
-    "refreshing": "刷新中…",
-    "refreshA11y": "刷新全部主机用量"
+    "refreshA11y": "刷新全部用量"
   },
   "errors": {
     "readUsage": "读取用量失败",
@@ -51,7 +49,22 @@
     "handle": "拖动排序 {{name}}"
   },
   "reading": {
-    "resetsAt": "重置于 {{time}}",
+    "duration": {
+      "days": "{{value}}天",
+      "hours": "{{value}}小时",
+      "minutes": "{{value}}分钟",
+      "pair": "{{first}}{{second}}"
+    },
+    "timing": {
+      "resettingNow": "正在重置",
+      "resetTimePassed": "重置时间已过",
+      "resetsIn": "将在 {{duration}}后重置",
+      "resetsAtWeekday": "{{weekday}} {{time}}",
+      "resetsAtDate": "{{date}} {{time}}",
+      "limitReached": "已达到上限",
+      "mayHaveRunOut": "额度可能已用完",
+      "runsOutAt": "将在 {{time}} 用尽"
+    },
     "usedPercent": "已用 {{percent}}",
     "remainingPercent": "剩 {{percent}}",
     "remainingAmount": "剩余 {{amount}}",
